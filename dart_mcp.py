@@ -114,6 +114,65 @@ async def get_financial_statement(
 
 
 @mcp.tool()
+async def get_financial_statement_all(
+    corp_code: str,
+    bsns_year: str,
+    reprt_code: str = "11011",
+    fs_div: str = "CFS",
+) -> dict:
+    """단일기업 전체 재무제표 조회 (감사보고서 포함 전체 계정과목)
+    - corp_code: 기업 고유번호
+    - bsns_year: 사업연도 (예: 2023)
+    - reprt_code: 11013=1Q, 11012=반기, 11014=3Q, 11011=사업보고서
+    - fs_div: CFS=연결, OFS=별도
+    비상장 외부감사 법인 등 감사보고서만 제출하는 기업의 재무제표 조회 시 사용
+    """
+    return await dart_get(
+        "fnlttSinglAcntAll.json",
+        {
+            "corp_code": corp_code,
+            "bsns_year": bsns_year,
+            "reprt_code": reprt_code,
+            "fs_div": fs_div,
+        },
+    )
+
+
+@mcp.tool()
+async def get_disclosure_document(rcept_no: str) -> dict:
+    """공시 원문 문서 ZIP 다운로드 후 파일 목록 반환
+    - rcept_no: 접수번호 (list_disclosures 결과의 rcept_no)
+    반환: ZIP 내 파일명, 크기 목록. 실제 엔드포인트는 /api/document.xml (ZIP 반환)
+    """
+    async with httpx.AsyncClient(timeout=60, verify=False) as client:
+        r = await client.get(
+            f"{BASE_URL}/document.xml",
+            params={"crtfc_key": DART_API_KEY, "rcept_no": rcept_no},
+        )
+        r.raise_for_status()
+    content_type = r.headers.get("content-type", "")
+    if "json" in content_type or "xml" in content_type.lower():
+        # Error response (not a ZIP)
+        try:
+            return r.json()
+        except Exception:
+            return {"status": "error", "message": r.text[:500]}
+    try:
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            files = [
+                {
+                    "filename": info.filename,
+                    "file_size": info.file_size,
+                    "compress_size": info.compress_size,
+                }
+                for info in z.infolist()
+            ]
+        return {"status": "000", "message": "정상", "total_files": len(files), "list": files}
+    except zipfile.BadZipFile:
+        return {"status": "error", "message": "응답이 ZIP 형식이 아닙니다"}
+
+
+@mcp.tool()
 async def get_multi_financial_statement(
     corp_code: str,
     bsns_year: str,
