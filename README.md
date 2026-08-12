@@ -50,9 +50,28 @@ pip install fastmcp httpx
 }
 ```
 
+> Windows 경로는 JSON 이스케이프 규칙 때문에 역슬래시를 두 번 써야 합니다.
+> 예: `"C:\\Users\\사용자명\\dart_basic_mcp\\dart_mcp.py"`
+
 ### 4. Claude Desktop 재시작
 
 설정 저장 후 Claude Desktop을 재시작하면 바로 사용할 수 있습니다.
+창만 닫으면 트레이에 남아 설정을 다시 읽지 않으므로, 트레이 아이콘에서 완전히 종료 후 실행하세요.
+
+## 사내망 등 TLS 인증서 문제가 있는 환경
+
+기본적으로 TLS 인증서를 정상 검증합니다. 트래픽을 가로채는 프록시가 자체 서명 인증서를
+사용하는 환경에서 `SSLCertVerificationError` 가 발생하면, 해당 CA 번들 경로를
+`DART_CA_BUNDLE` 환경변수로 지정하세요.
+
+```json
+"env": {
+  "DART_API_KEY": "여기에_API_키_입력",
+  "DART_CA_BUNDLE": "C:\\path\\to\\corp-ca-bundle.pem"
+}
+```
+
+인증서 검증을 끄는 방식은 중간자 공격에 API 키가 그대로 노출되므로 사용하지 않습니다.
 
 ## 사용 예시
 

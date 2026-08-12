@@ -9,6 +9,12 @@ from fastmcp import FastMCP
 DART_API_KEY = os.environ.get("DART_API_KEY", "")
 BASE_URL = "https://opendart.fss.or.kr/api"
 
+# TLS 인증서 검증 설정 — 기본값은 검증 활성화.
+# 사내망처럼 트래픽을 가로채는 프록시가 자체 서명 인증서를 쓰는 환경에서는
+# DART_CA_BUNDLE 에 해당 CA 번들(.pem) 경로를 지정한다.
+# 검증을 끄면 중간자 공격에 API 키가 노출되므로 검증 비활성화는 사용하지 않는다.
+VERIFY: str | bool = os.environ.get("DART_CA_BUNDLE", "") or True
+
 mcp = FastMCP("dart-mcp")
 
 _corp_list: list[dict] | None = None
@@ -18,7 +24,7 @@ async def _load_corp_list() -> list[dict]:
     global _corp_list
     if _corp_list is not None:
         return _corp_list
-    async with httpx.AsyncClient(timeout=60, verify=False) as client:
+    async with httpx.AsyncClient(timeout=60, verify=VERIFY) as client:
         r = await client.get(
             f"{BASE_URL}/corpCode.xml",
             params={"crtfc_key": DART_API_KEY},
@@ -41,7 +47,7 @@ async def _load_corp_list() -> list[dict]:
 
 async def dart_get(endpoint: str, params: dict) -> dict:
     params["crtfc_key"] = DART_API_KEY
-    async with httpx.AsyncClient(timeout=30, verify=False) as client:
+    async with httpx.AsyncClient(timeout=30, verify=VERIFY) as client:
         r = await client.get(f"{BASE_URL}/{endpoint}", params=params)
         r.raise_for_status()
         return r.json()
@@ -144,7 +150,7 @@ async def get_disclosure_document(rcept_no: str) -> dict:
     - rcept_no: 접수번호 (list_disclosures 결과의 rcept_no)
     반환: ZIP 내 파일명, 크기 목록. 실제 엔드포인트는 /api/document.xml (ZIP 반환)
     """
-    async with httpx.AsyncClient(timeout=60, verify=False) as client:
+    async with httpx.AsyncClient(timeout=60, verify=VERIFY) as client:
         r = await client.get(
             f"{BASE_URL}/document.xml",
             params={"crtfc_key": DART_API_KEY, "rcept_no": rcept_no},
